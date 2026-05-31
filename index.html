@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCOUT — AI Incorporation Intelligence</title>
+<meta name="description" content="An autonomous agent that discovers, researches, scores, and briefs investors on newly-formed AI companies before they reach mainstream databases.">
+<meta property="og:title" content="SCOUT — AI Incorporation Intelligence">
+<meta property="og:description" content="Autonomous discovery of newly-formed AI companies, ranked by signal confidence.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0a0b0c; --ink-2:#101214; --panel:#131618; --panel-2:#181c1f; --panel-3:#1d2226;
+    --line:#23282c; --line-2:#2e353a;
+    --fg:#e9ece8; --fg-dim:#8b9590; --fg-faint:#5b6560;
+    --signal:#c8ff3d; --signal-dim:#7e9a2a; --amber:#ffb24a; --red:#ff6b5e; --cyan:#5bd6c4; --violet:#b39cff;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+    --serif:'Instrument Serif',Georgia,serif;
+    --sans:'Geist',system-ui,sans-serif;
+    --drawer-w:560px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  ::selection{background:rgba(200,255,61,.25);color:#fff}
+  html{scroll-behavior:smooth}
+  body{background:var(--ink);color:var(--fg);font-family:var(--sans);font-weight:300;-webkit-font-smoothing:antialiased;line-height:1.5;overflow-x:hidden}
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(900px 600px at 85% -5%,rgba(200,255,61,.06),transparent 60%),radial-gradient(700px 500px at -5% 20%,rgba(91,214,196,.04),transparent 55%)}
+  body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  .wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 28px}
+  a{color:inherit}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+
+  /* TOPBAR */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--line);
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim)}
+  .topbar .left{display:flex;align-items:center;gap:13px}
+  .pulse{width:8px;height:8px;border-radius:50%;background:var(--signal);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,255,61,.5)}70%{box-shadow:0 0 0 9px rgba(200,255,61,0)}100%{box-shadow:0 0 0 0 rgba(200,255,61,0)}}
+  .topbar .right{display:flex;gap:22px;align-items:center}
+  .topbar .right b{color:var(--fg);font-weight:500}
+  .scan{color:var(--signal-dim)}
+  @media(max-width:680px){.topbar .right .hideS{display:none}}
+
+  /* HERO */
+  .hero{padding:60px 0 40px;position:relative}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:var(--signal-dim);margin-bottom:22px;display:flex;align-items:center;gap:12px}
+  .eyebrow::before{content:"";width:34px;height:1px;background:var(--signal-dim)}
+  h1{font-family:var(--serif);font-weight:400;font-size:clamp(46px,7.5vw,96px);line-height:.94;letter-spacing:-.01em}
+  h1 em{font-style:italic;color:var(--signal)}
+  .lede{max-width:540px;font-size:16.5px;color:var(--fg-dim);margin-top:24px;line-height:1.6}
+  .lede b{color:var(--fg);font-weight:400}
+  .radar{position:absolute;top:24px;right:-10px;width:260px;height:260px;opacity:.9}
+  @media(max-width:900px){.radar{display:none}}
+  .radar .sweep{transform-origin:130px 130px;animation:sweep 5s linear infinite}
+  @keyframes sweep{to{transform:rotate(360deg)}}
+  .blip{animation:blip 4s ease-in-out infinite}
+  @keyframes blip{0%,100%{opacity:.25}50%{opacity:1}}
+
+  /* STATS */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:30px}
+  .stat{background:var(--ink-2);padding:22px 24px;position:relative;overflow:hidden}
+  .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-faint)}
+  .stat .v{font-family:var(--serif);font-size:44px;line-height:1.1;margin-top:6px}
+  .stat .v small{font-size:17px;color:var(--fg-dim)}
+  .stat .spark{position:absolute;right:0;bottom:0;width:90px;height:34px;opacity:.6}
+  .stat.hot .v{color:var(--signal);font-size:26px;line-height:1.25;margin-top:12px}
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+  /* TABS */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .tab{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-faint);
+    padding:13px 18px;border-bottom:2px solid transparent;transition:.2s;display:flex;align-items:center;gap:8px}
+  .tab:hover{color:var(--fg-dim)}
+  .tab.active{color:var(--signal);border-bottom-color:var(--signal)}
+  .tab .badge{font-size:10px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:20px;padding:1px 7px;color:var(--fg-dim)}
+  .tab.active .badge{color:var(--signal);border-color:var(--signal-dim)}
+
+  /* NL QUERY */
+  .ask{position:sticky;top:0;z-index:30;background:rgba(10,11,12,.9);backdrop-filter:blur(14px);margin:0 -28px;padding:18px 28px 14px;border-bottom:1px solid var(--line)}
+  .ask-row{display:flex;gap:12px;align-items:center}
+  .ask-box{flex:1;position:relative;display:flex;align-items:center}
+  .ask-box .ico{position:absolute;left:15px;color:var(--signal)}
+  .ask-box input{width:100%;background:var(--panel);border:1px solid var(--line-2);color:var(--fg);font-family:var(--sans);font-size:15px;
+    padding:14px 16px 14px 44px;border-radius:6px;outline:none;transition:.2s}
+  .ask-box input:focus{border-color:var(--signal-dim);box-shadow:0 0 0 3px rgba(200,255,61,.06)}
+  .ask-box input::placeholder{color:var(--fg-faint)}
+  .kbd{position:absolute;right:14px;font-family:var(--mono);font-size:11px;color:var(--fg-faint);border:1px solid var(--line-2);border-radius:4px;padding:2px 7px;pointer-events:none}
+  .suggs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .sugg{font-family:var(--mono);font-size:11px;color:var(--fg-dim);border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:20px;transition:.18s;white-space:nowrap}
+  .sugg:hover{border-color:var(--signal-dim);color:var(--signal)}
+  .sugg::before{content:"› "}
+
+  /* CONTROLS */
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:22px}
+  select{background:var(--panel);border:1px solid var(--line-2);color:var(--fg);font-family:var(--mono);font-size:12px;padding:10px 32px 10px 14px;border-radius:4px;outline:none;cursor:pointer;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238b9590' stroke-width='1.4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+  select:focus{border-color:var(--signal-dim)}
+  .conf-ctl{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;color:var(--fg-dim);background:var(--panel);border:1px solid var(--line-2);padding:8px 14px;border-radius:4px}
+  .conf-ctl input[type=range]{accent-color:var(--signal);width:90px}
+  .conf-ctl b{color:var(--signal);font-weight:700;min-width:26px;text-align:right}
+  .vtoggle{display:flex;border:1px solid var(--line-2);border-radius:4px;overflow:hidden;margin-left:auto}
+  .vtoggle button{padding:9px 11px;color:var(--fg-faint);transition:.18s;display:flex;align-items:center}
+  .vtoggle button.on{background:var(--panel-2);color:var(--signal)}
+
+  /* CHIPS */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;min-height:1px}
+  .chip{font-family:var(--mono);font-size:11px;background:rgba(200,255,61,.08);border:1px solid var(--signal-dim);color:var(--signal);padding:5px 8px 5px 11px;border-radius:20px;display:flex;align-items:center;gap:7px}
+  .chip button{color:var(--signal);opacity:.7;font-size:13px;line-height:1}
+  .chip button:hover{opacity:1}
+  .chip.nl{background:rgba(91,214,196,.08);border-color:#2f6b62;color:var(--cyan)}
+  .chip.nl button{color:var(--cyan)}
+
+  .meta{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 4px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-faint)}
+  .meta b{color:var(--fg)}
+
+  /* MONTH GROUP */
+  .month{margin-top:38px}
+  .month-hd{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+  .month-hd h2{font-family:var(--serif);font-size:28px;font-weight:400}
+  .month-hd .count{font-family:var(--mono);font-size:11px;color:var(--fg-faint);background:var(--panel);border:1px solid var(--line);padding:3px 9px;border-radius:20px}
+  .month-hd .rule{flex:1;height:1px;background:var(--line)}
+
+  /* ROW (list) */
+  #feed.grid .month{margin-top:38px}
+  #feed.grid .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+  .row{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;padding:17px 20px;background:var(--panel);border:1px solid var(--line);margin-bottom:8px;border-radius:6px;transition:.22s cubic-bezier(.2,.7,.3,1);opacity:0;transform:translateY(10px);cursor:pointer}
+  .row.in{opacity:1;transform:none}
+  .row:hover{background:var(--panel-2);border-color:var(--line-2);transform:translateX(3px)}
+  .row:hover .name{color:var(--signal)}
+  #feed.grid .row{grid-template-columns:auto 1fr;margin-bottom:0;align-items:flex-start}
+  #feed.grid .row:hover{transform:translateY(-3px)}
+  #feed.grid .act{display:none}
+  #feed.grid .signal-txt{-webkit-line-clamp:3;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+
+  .conf-ring{width:48px;height:48px;flex-shrink:0;position:relative}
+  .conf-ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700}
+  .body .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .name{font-family:var(--serif);font-size:22px;font-weight:400;transition:.2s;line-height:1}
+  .cat{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:3px;border:1px solid var(--line-2);color:var(--fg-dim);white-space:nowrap}
+  .stage-pill{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-faint)}
+  .signal-txt{font-size:13px;color:var(--fg-dim);margin-top:7px;max-width:600px;line-height:1.45}
+  .subline{display:flex;gap:15px;margin-top:9px;font-family:var(--mono);font-size:10.5px;color:var(--fg-faint);flex-wrap:wrap}
+  .subline span{display:flex;align-items:center;gap:5px}
+  .act{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .star{font-size:16px;line-height:1;color:var(--fg-faint);transition:.18s}
+  .star:hover{color:var(--amber);transform:scale(1.2)}
+  .star.on{color:var(--amber)}
+  .visit{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;border:1px solid var(--line-2);padding:7px 12px;border-radius:3px;display:flex;align-items:center;gap:7px;transition:.2s;white-space:nowrap}
+  .visit:hover{border-color:var(--signal);color:var(--signal);background:rgba(200,255,61,.05)}
+  .visit svg{transition:.2s}.visit:hover svg{transform:translate(2px,-2px)}
+  @media(max-width:740px){.row{grid-template-columns:auto 1fr}.act{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}}
+
+  .empty{text-align:center;padding:80px 20px;color:var(--fg-faint);font-family:var(--mono);font-size:13px;line-height:2}
+  .empty b{color:var(--fg-dim)}
+
+  /* DRAWER */
+  .scrim{position:fixed;inset:0;background:rgba(5,6,7,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:.3s;z-index:90}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:var(--drawer-w);max-width:94vw;background:var(--ink-2);border-left:1px solid var(--line-2);
+    transform:translateX(100%);transition:transform .42s cubic-bezier(.16,1,.3,1);z-index:100;overflow-y:auto;box-shadow:-30px 0 80px rgba(0,0,0,.5)}
+  .drawer.open{transform:none}
+  .drawer-hd{position:sticky;top:0;background:linear-gradient(var(--ink-2),rgba(16,18,20,.92));backdrop-filter:blur(6px);padding:26px 30px 20px;border-bottom:1px solid var(--line);z-index:2}
+  .drawer-close{position:absolute;top:22px;right:24px;width:32px;height:32px;border:1px solid var(--line-2);border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--fg-dim);transition:.2s}
+  .drawer-close:hover{border-color:var(--red);color:var(--red)}
+  .drawer .dname{font-family:var(--serif);font-size:42px;line-height:1;margin:6px 0 12px}
+  .drawer .dtags{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .dscore{display:flex;align-items:baseline;gap:8px;margin-top:18px}
+  .dscore .big{font-family:var(--serif);font-size:54px;line-height:.9}
+  .dscore .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-faint)}
+  .dsec{padding:24px 30px;border-bottom:1px solid var(--line)}
+  .dsec h3{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-faint);margin-bottom:14px;display:flex;align-items:center;gap:9px}
+  .dsec h3::before{content:"";width:5px;height:5px;background:var(--signal);border-radius:50%}
+  .dsec p{font-size:14.5px;color:var(--fg);line-height:1.65}
+  .dsec p.muted{color:var(--fg-dim)}
+  .scout-note{background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--signal);padding:16px 18px;border-radius:0 6px 6px 0;font-size:14px;color:var(--fg);line-height:1.6}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .kv .item .k{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-faint)}
+  .kv .item .v{font-size:15px;margin-top:3px}
+  /* radar */
+  .radar-wrap{display:flex;gap:20px;align-items:center}
+  .radar-chart{flex-shrink:0}
+  .score-list{flex:1;display:flex;flex-direction:column;gap:9px}
+  .score-list .si{display:grid;grid-template-columns:96px 1fr 30px;gap:10px;align-items:center;font-family:var(--mono);font-size:10.5px;color:var(--fg-dim)}
+  .score-list .bar{height:4px;background:var(--line-2);border-radius:3px;overflow:hidden}
+  .score-list .bar i{display:block;height:100%;background:var(--signal);border-radius:3px;transform-origin:left;animation:grow .8s cubic-bezier(.16,1,.3,1) both}
+  @keyframes grow{from{transform:scaleX(0)}}
+  .score-list .n{text-align:right;color:var(--fg)}
+  /* founders */
+  .founder{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .founder:last-child{border:none}
+  .favatar{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:18px;color:var(--ink);background:var(--signal)}
+  .founder .fmeta .fn{font-size:14.5px}
+  .founder .fmeta .fp{font-family:var(--mono);font-size:11px;color:var(--fg-faint);margin-top:1px}
+  /* competitors */
+  .comp-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .comp-chips span{font-family:var(--mono);font-size:11px;color:var(--fg-dim);border:1px solid var(--line-2);background:var(--panel);padding:6px 11px;border-radius:5px}
+  .comp-chips span.self{color:var(--signal);border-color:var(--signal-dim);background:rgba(200,255,61,.06)}
+  .drawer-actions{display:flex;gap:10px;padding:22px 30px 30px}
+  .da-btn{flex:1;text-align:center;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:13px;border-radius:5px;border:1px solid var(--line-2);transition:.2s;text-decoration:none}
+  .da-btn:hover{border-color:var(--line-2);background:var(--panel-2)}
+  .da-btn.primary{background:var(--signal);color:var(--ink);border-color:var(--signal);font-weight:500}
+  .da-btn.primary:hover{background:#d4ff5e}
+
+  /* TRENDS */
+  .trends{margin-top:30px;display:none}
+  .trends.show{display:block;animation:fade .4s both}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}}
+  .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:820px){.tgrid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:22px 24px}
+  .card h3{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-faint);margin-bottom:18px}
+  .card.full{grid-column:1/-1}
+  .mom-item{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .mom-item:last-child{border:none}
+  .mom-item .arrow{font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:5px}
+  .mom-item .arrow.up{color:var(--signal)} .mom-item .arrow.down{color:var(--red)} .mom-item .arrow.flat{color:var(--fg-faint)}
+  .mom-item .cnt{font-family:var(--mono);font-size:12px;color:var(--fg-dim);min-width:54px;text-align:right}
+  .catbar{display:flex;flex-direction:column;gap:11px}
+  .catbar .cb{display:grid;grid-template-columns:120px 1fr 30px;gap:12px;align-items:center;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+  .catbar .track{height:8px;background:var(--line-2);border-radius:4px;overflow:hidden}
+  .catbar .track i{display:block;height:100%;border-radius:4px;animation:grow .9s cubic-bezier(.16,1,.3,1) both}
+  .catbar .num{text-align:right;color:var(--fg)}
+  .geo{display:flex;flex-direction:column;gap:9px}
+  .geo .g{display:grid;grid-template-columns:1fr auto;font-family:var(--mono);font-size:12px;color:var(--fg-dim);padding:7px 0;border-bottom:1px solid var(--line)}
+  .geo .g:last-child{border:none}
+  .geo .g b{color:var(--fg)}
+  .hist{display:flex;align-items:flex-end;gap:8px;height:140px;padding-top:10px}
+  .hist .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;justify-content:flex-end;height:100%}
+  .hist .col .b{width:100%;background:linear-gradient(var(--signal),var(--signal-dim));border-radius:4px 4px 0 0;transform-origin:bottom;animation:grow 1s cubic-bezier(.16,1,.3,1) both;min-height:3px}
+  .hist .col .lab{font-family:var(--mono);font-size:9.5px;color:var(--fg-faint)}
+  .hist .col .vn{font-family:var(--mono);font-size:11px;color:var(--fg)}
+
+  footer{border-top:1px solid var(--line);margin-top:70px;padding:36px 0 60px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:18px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--fg-faint)}
+  footer a:hover{color:var(--signal)}
+
+  /* toast */
+  .toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);background:var(--panel-2);border:1px solid var(--line-2);color:var(--fg);font-family:var(--mono);font-size:12px;padding:11px 18px;border-radius:6px;z-index:120;opacity:0;pointer-events:none;transition:.3s}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="left"><span class="pulse"></span> SCOUT // INCORPORATION INTELLIGENCE</div>
+    <div class="right">
+      <span class="scan hideS" id="tb-scan">SCANNING…</span>
+      <span class="hideS">SYNC <b id="tb-sync">—</b></span>
+      <span>v0.4</span>
+    </div>
+  </div>
+
+  <header class="hero">
+    <svg class="radar" viewBox="0 0 260 260">
+      <defs>
+        <radialGradient id="rg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#c8ff3d" stop-opacity=".18"/><stop offset="100%" stop-color="#c8ff3d" stop-opacity="0"/></radialGradient>
+        <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8ff3d" stop-opacity="0"/><stop offset="100%" stop-color="#c8ff3d" stop-opacity=".4"/></linearGradient>
+      </defs>
+      <circle cx="130" cy="130" r="122" fill="url(#rg)"/>
+      <circle cx="130" cy="130" r="122" fill="none" stroke="#23282c"/><circle cx="130" cy="130" r="84" fill="none" stroke="#23282c"/><circle cx="130" cy="130" r="46" fill="none" stroke="#23282c"/>
+      <line x1="8" y1="130" x2="252" y2="130" stroke="#23282c"/><line x1="130" y1="8" x2="130" y2="252" stroke="#23282c"/>
+      <g class="sweep"><path d="M130 130 L130 8 A122 122 0 0 1 233 75 Z" fill="url(#sw)"/></g>
+      <circle class="blip" cx="182" cy="86" r="3.5" fill="#c8ff3d" style="animation-delay:.2s"/><circle class="blip" cx="90" cy="166" r="3" fill="#c8ff3d" style="animation-delay:1.3s"/><circle class="blip" cx="156" cy="186" r="2.5" fill="#5bd6c4" style="animation-delay:2.1s"/><circle class="blip" cx="70" cy="96" r="2.5" fill="#c8ff3d" style="animation-delay:.8s"/>
+    </svg>
+    <div class="eyebrow">Autonomous Venture Discovery</div>
+    <h1>The companies<br>nobody is<br>watching <em>yet.</em></h1>
+    <p class="lede">An autonomous agent ingesting public incorporation records, classifying <b>AI-related formations</b>, researching each one, and ranking them by signal confidence — surfacing promising companies <b>before they reach mainstream databases.</b></p>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-view="feed">◷ Discovery Feed</button>
+    <button class="tab" data-view="trends">◬ Trends</button>
+    <button class="tab" data-view="watchlist">★ Watchlist <span class="badge" id="wl-badge">0</span></button>
+  </div>
+
+  <!-- ASK BAR -->
+  <div class="ask" id="askbar">
+    <div class="ask-row">
+      <div class="ask-box">
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1l1.6 4.4L14 7 9.6 8.6 8 13 6.4 8.6 2 7l4.4-1.6L8 1z" fill="currentColor"/></svg></span>
+        <input id="nl" type="text" placeholder="Ask: show me high-confidence AI infra founded this month…" autocomplete="off">
+        <span class="kbd">/</span>
+      </div>
+      <select id="sort">
+        <option value="conf">Confidence ↓</option>
+        <option value="conf-asc">Confidence ↑</option>
+        <option value="date">Newest</option>
+        <option value="name">A–Z</option>
+      </select>
+    </div>
+    <div class="suggs" id="suggs"></div>
+  </div>
+
+  <!-- FEED CONTROLS -->
+  <div class="controls" id="controls">
+    <select id="cat"><option value="">All categories</option></select>
+    <select id="stage"><option value="">All stages</option><option>Stealth</option><option>Pre-seed</option><option>Seed</option></select>
+    <label class="conf-ctl">MIN CONF <input id="minconf" type="range" min="0" max="100" value="0"> <b id="minval">0</b></label>
+    <div class="vtoggle">
+      <button id="v-list" class="on" title="List view"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 3h12M1 7h12M1 11h12" stroke="currentColor" stroke-width="1.4"/></svg></button>
+      <button id="v-grid" title="Grid view"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5" height="5" stroke="currentColor" stroke-width="1.3"/><rect x="8" y="1" width="5" height="5" stroke="currentColor" stroke-width="1.3"/><rect x="1" y="8" width="5" height="5" stroke="currentColor" stroke-width="1.3"/><rect x="8" y="8" width="5" height="5" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    </div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div class="meta" id="meta"><span><b id="shown">0</b> companies surfaced</span></div>
+
+  <main id="feed"></main>
+
+  <!-- TRENDS VIEW -->
+  <section class="trends" id="trends"></section>
+
+  <footer>
+    <div>SCOUT — built for the Level 3 Incorporation Scout track</div>
+    <div>SAMPLE DATASET · <span id="n-total">0</span> RECORDS · CLASSIFIER v0.4</div>
+    <div><a href="#">README</a> · <a href="#">ARCHITECTURE</a> · <a href="#">SOURCE</a></div>
+  </footer>
+</div>
+
+<!-- DRAWER -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── DATASET (in production: discovery agent + classifier + research agent output) ── */
+const DATA = [
+ {name:"Verdant Labs",cat:"AI Infra",conf:96,month:"2026-05",date:"2026-05-22",juris:"Delaware, US",url:"https://verdant.dev",stage:"Pre-seed",mkt:"Vector & retrieval infrastructure",
+  signal:"Domain registered same week as filing; founding team ex-vector-DB infra. Pre-seed signals from two tier-1 angels on cap table.",
+  fdr:["Ana Reyes — ex-Pinecone infra lead","Dmitri Vance — ex-Weaviate eng"],comp:["Pinecone","Turbopuffer","LanceDB"]},
+ {name:"Cradle Systems",cat:"Agents",conf:94,month:"2026-05",date:"2026-05-19",juris:"Delaware, US",url:"https://cradle.systems",stage:"Stealth",mkt:"Agent orchestration runtime",
+  signal:"Stealth agent-orchestration startup. Job posts reference 'long-horizon autonomous workflows.' Founder previously sold an RPA company.",
+  fdr:["Marcus Yoon — sold RPA company (2023)"],comp:["Cognition","Adept","Lindy"]},
+ {name:"Halide Compute",cat:"AI Infra",conf:91,month:"2026-05",date:"2026-05-17",juris:"Delaware, US",url:"https://halide.computer",stage:"Pre-seed",mkt:"GPU scheduling & orchestration",
+  signal:"GPU-scheduling layer. Repo activity spiked 3 weeks before incorporation. Two ex-hyperscaler infra leads listed as officers.",
+  fdr:["Priya Nathan — ex-AWS Nitro","Sam Krieger — ex-CoreWeave"],comp:["Modal","Baseten","Together AI"]},
+ {name:"Soren AI",cat:"Vertical AI",conf:88,month:"2026-05",date:"2026-05-14",juris:"California, US",url:"https://soren.ai",stage:"Seed",mkt:"Clinical documentation copilot",
+  signal:"Healthcare documentation copilot. Clinical advisor named in filing. Early design partner mentioned in a regional health-system newsletter.",
+  fdr:["Dr. Elena Cho — clinical advisor","Raj Patel — ML engineer"],comp:["Abridge","Nabla","Ambience"]},
+ {name:"Pinion",cat:"Dev Tools",conf:85,month:"2026-05",date:"2026-05-11",juris:"Delaware, US",url:"https://pinion.tools",stage:"Pre-seed",mkt:"Autonomous code review",
+  signal:"Code-review agent. Founders are repeat YC alumni; GitHub org created 11 days pre-filing with private repos already active.",
+  fdr:["Theo Marsh — 2× YC founder"],comp:["Greptile","CodeRabbit","Graphite"]},
+ {name:"Lumen Retrieval",cat:"AI Infra",conf:82,month:"2026-05",date:"2026-05-08",juris:"New York, US",url:"https://lumen.so",stage:"Pre-seed",mkt:"Enterprise RAG primitives",
+  signal:"Retrieval-augmentation primitives for enterprise. Landing page emphasizes SOC2-from-day-one. Likely targeting regulated industries.",
+  fdr:["Hana Ito — ex-Elastic"],comp:["Vectara","Glean","Pinecone"]},
+ {name:"Driftwood",cat:"Consumer AI",conf:71,month:"2026-05",date:"2026-05-05",juris:"Delaware, US",url:"https://driftwood.app",stage:"Seed",mkt:"Consumer companion app",
+  signal:"Consumer companion app. Strong design signal, thin technical moat. Classifier flagged ambiguous — possible non-AI lifestyle product.",
+  fdr:["Jules Bennett — design-led founder"],comp:["Replika","Character.AI"]},
+ {name:"Quanta Bio",cat:"Bio + AI",conf:78,month:"2026-05",date:"2026-05-02",juris:"Massachusetts, US",url:"https://quanta.bio",stage:"Stealth",mkt:"Protein design platform",
+  signal:"Protein-design platform. Co-founder holds relevant computational-biology patents. Filed alongside a separate IP-holding entity.",
+  fdr:["Dr. Wei Liu — comp-bio patents"],comp:["Cradle","EvolutionaryScale","Profluent"]},
+
+ {name:"Slate Foundry",cat:"AI Infra",conf:93,month:"2026-04",date:"2026-04-27",juris:"Delaware, US",url:"https://slate.foundry",stage:"Pre-seed",mkt:"Fine-tuning as a service",
+  signal:"Fine-tuning-as-a-service. Three infra engineers departed a known model lab two months prior; timing strongly correlates.",
+  fdr:["Owen Fields — ex-model-lab infra","Kira Sandoval — ex-model-lab infra"],comp:["Together AI","Fireworks","OpenPipe"]},
+ {name:"Auger",cat:"Agents",conf:90,month:"2026-04",date:"2026-04-23",juris:"Delaware, US",url:"https://auger.run",stage:"Pre-seed",mkt:"Autonomous data pipelines",
+  signal:"Autonomous data-pipeline agents. Founder's prior exit was an ETL company; reuse of network is a strong distribution signal.",
+  fdr:["Nadia Okafor — sold ETL company"],comp:["Cleric","Resolve AI","Tobiko"]},
+ {name:"Northwind Vision",cat:"Vision AI",conf:87,month:"2026-04",date:"2026-04-20",juris:"Washington, US",url:"https://northwind.vision",stage:"Seed",mkt:"Industrial visual inspection",
+  signal:"Industrial visual-inspection. Patent filing references defect detection on manufacturing lines. Likely hardware-adjacent.",
+  fdr:["Lars Holt — ex-Cognex"],comp:["Landing AI","Instrumental","Elementary"]},
+ {name:"Cobalt Sec",cat:"AI Security",conf:84,month:"2026-04",date:"2026-04-16",juris:"Delaware, US",url:"https://cobalt.security",stage:"Pre-seed",mkt:"Agent red-teaming & defense",
+  signal:"Agent red-teaming + prompt-injection defense. Riding a fast-accelerating category; two competing entities filed same month.",
+  fdr:["Imani Brooks — ex-offensive security"],comp:["Lakera","Protect AI","HiddenLayer"]},
+ {name:"Meridian Labs",cat:"Vertical AI",conf:80,month:"2026-04",date:"2026-04-12",juris:"Texas, US",url:"https://meridian.legal",stage:"Seed",mkt:"Legal research agent",
+  signal:"Legal-research agent. Founding attorney + ML engineer pairing. Bar-association mention suggests early credibility.",
+  fdr:["Grace Liu — practicing attorney","Ben Carter — ML engineer"],comp:["Harvey","Robin AI","EvenUp"]},
+ {name:"Tessera",cat:"Dev Tools",conf:76,month:"2026-04",date:"2026-04-09",juris:"Delaware, US",url:"https://tessera.dev",stage:"Pre-seed",mkt:"LLM eval & observability",
+  signal:"Eval + observability for LLM apps. Open-source repo gaining stars pre-incorporation — classic OSS-to-commercial arc.",
+  fdr:["Felix Wu — OSS maintainer"],comp:["Braintrust","LangSmith","Arize"]},
+ {name:"Bramble",cat:"Consumer AI",conf:64,month:"2026-04",date:"2026-04-05",juris:"California, US",url:"https://bramble.co",stage:"Seed",mkt:"AI meal & grocery planning",
+  signal:"AI recipe + grocery planner. Weak technical differentiation; classifier confidence reduced by crowded consumer category.",
+  fdr:["Sofia Reyes — consumer PM"],comp:["Whisk","Samsung Food"]},
+ {name:"Ardent Compute",cat:"AI Infra",conf:89,month:"2026-04",date:"2026-04-02",juris:"Delaware, US",url:"https://ardent.compute",stage:"Pre-seed",mkt:"Inference cost optimization",
+  signal:"Inference-cost optimization. Founder published a widely-shared paper on speculative decoding; named in filing.",
+  fdr:["Dr. Arun Mehta — speculative-decoding author"],comp:["Fireworks","Baseten","DeepInfra"]},
+
+ {name:"Helix Orchestration",cat:"Agents",conf:92,month:"2026-03",date:"2026-03-28",juris:"Delaware, US",url:"https://helix.dev",stage:"Pre-seed",mkt:"Multi-agent coordination",
+  signal:"Multi-agent coordination framework. Architecture closely mirrors swarm-style designs — direct adjacency to our own thesis.",
+  fdr:["Caleb Strand — distributed systems"],comp:["CrewAI","LangGraph","AutoGen"]},
+ {name:"Pallas Data",cat:"AI Infra",conf:86,month:"2026-03",date:"2026-03-24",juris:"New York, US",url:"https://pallas.io",stage:"Seed",mkt:"Synthetic training data",
+  signal:"Synthetic-data generation for model training. Filing lists a former labeling-company exec; distribution edge into ML teams.",
+  fdr:["Mei Tanaka — ex-Scale AI"],comp:["Gretel","Mostly AI","Tonic"]},
+ {name:"Roam Robotics AI",cat:"Robotics + AI",conf:83,month:"2026-03",date:"2026-03-19",juris:"California, US",url:"https://roam.ai",stage:"Stealth",mkt:"Embodied agent control",
+  signal:"Embodied-agent control software. MAVLink + ROS references in early job posts — bridges autonomy software to physical robotics.",
+  fdr:["Diego Vargas — ROS contributor"],comp:["Physical Intelligence","Skild AI","Covariant"]},
+ {name:"Cinder",cat:"Vision AI",conf:79,month:"2026-03",date:"2026-03-15",juris:"Delaware, US",url:"https://cinder.vision",stage:"Pre-seed",mkt:"Video understanding API",
+  signal:"Video-understanding API. Demo circulated on developer forums weeks before filing; organic pull is a positive early signal.",
+  fdr:["Tara Singh — CV researcher"],comp:["Twelve Labs","Roboflow","Mixpeek"]},
+ {name:"Wayfound",cat:"Vertical AI",conf:74,month:"2026-03",date:"2026-03-11",juris:"Colorado, US",url:"https://wayfound.ai",stage:"Seed",mkt:"Enterprise travel planning",
+  signal:"AI travel-planning for enterprise. Mid-confidence — vertical is real but defensibility against incumbents is unclear.",
+  fdr:["Noah Kim — travel-tech operator"],comp:["Navan","Otto","Layla"]},
+ {name:"Obsidian Models",cat:"AI Infra",conf:88,month:"2026-03",date:"2026-03-06",juris:"Delaware, US",url:"https://obsidian.ai",stage:"Stealth",mkt:"Small-model specialization",
+  signal:"Small-model specialization studio. Two researchers with strong publication records; likely a talent-dense team.",
+  fdr:["Dr. Lena Voss — researcher","Dr. Pavel Roth — researcher"],comp:["Arcee","Predibase","OpenPipe"]},
+ {name:"Glint",cat:"Consumer AI",conf:58,month:"2026-03",date:"2026-03-02",juris:"Florida, US",url:"https://glint.app",stage:"Seed",mkt:"AI photo editing",
+  signal:"AI photo-editing consumer app. Borderline classification — heavy consumer-app patterns, thin novel-AI signal.",
+  fdr:["Aria Lopez — consumer growth"],comp:["Photoroom","Picsart","Lightricks"]},
+
+ {name:"Beacon Intelligence",cat:"AI Security",conf:90,month:"2026-02",date:"2026-02-26",juris:"Virginia, US",url:"https://beacon.intel",stage:"Pre-seed",mkt:"SOC threat-detection agents",
+  signal:"Threat-detection agents for SOC teams. Founders ex-defense-tech; Virginia incorporation aligns with gov/enterprise GTM.",
+  fdr:["Dale Frost — ex-defense tech","Riya Shah — ML engineer"],comp:["Dropzone","Prophet Security","Simbian"]},
+ {name:"Cascade",cat:"Dev Tools",conf:84,month:"2026-02",date:"2026-02-21",juris:"Delaware, US",url:"https://cascade.build",stage:"Pre-seed",mkt:"Autonomous CI/CD remediation",
+  signal:"CI/CD agent that ships fixes autonomously. Strong founder-market fit; prior role was platform-eng lead at a scaled startup.",
+  fdr:["Jonah Pierce — ex-platform lead"],comp:["Cleric","Resolve AI","Traversal"]},
+ {name:"Marrow Bio",cat:"Bio + AI",conf:81,month:"2026-02",date:"2026-02-17",juris:"Massachusetts, US",url:"https://marrow.bio",stage:"Stealth",mkt:"Rare-disease target discovery",
+  signal:"AI-driven rare-disease target discovery. Aligns with a high-conviction philanthropic-research thesis worth a closer look.",
+  fdr:["Dr. Sana Qureshi — genomics"],comp:["Insilico","Recursion","Cradle"]},
+ {name:"Ferrous",cat:"AI Infra",conf:77,month:"2026-02",date:"2026-02-13",juris:"Delaware, US",url:"https://ferrous.dev",stage:"Pre-seed",mkt:"Rust inference runtime",
+  signal:"Rust-based inference runtime. Niche but defensible if performance claims hold; classifier weighted GitHub traction.",
+  fdr:["Max Eriksson — systems engineer"],comp:["Modular","Candle","llama.cpp ecosystem"]},
+ {name:"Loom Agents",cat:"Agents",conf:85,month:"2026-02",date:"2026-02-08",juris:"California, US",url:"https://loom.agency",stage:"Seed",mkt:"Vertical sales agents",
+  signal:"Vertical sales-agent platform. Revenue-adjacent use case; one design partner already referenced publicly.",
+  fdr:["Bianca Ferreira — sales-tech founder"],comp:["11x","Artisan","Relevance AI"]},
+ {name:"Pumice",cat:"Consumer AI",conf:52,month:"2026-02",date:"2026-02-04",juris:"Delaware, US",url:"https://pumice.co",stage:"Stealth",mkt:"Unclear / minimal footprint",
+  signal:"Unclear product. Low confidence — minimal public footprint, generic name, no website content at classification time.",
+  fdr:["Undisclosed"],comp:["—"]},
+];
+
+/* ── safe storage (works on GitHub Pages; falls back to memory) ── */
+const store=(()=>{let mem={};try{const k='__t';localStorage.setItem(k,'1');localStorage.removeItem(k);
+  return{g:k=>localStorage.getItem(k),s:(k,v)=>localStorage.setItem(k,v)};}catch(e){return{g:k=>mem[k],s:(k,v)=>mem[k]=v};}})();
+let WATCH=new Set(JSON.parse(store.g('scout_watch')||'[]'));
+const saveWatch=()=>store.s('scout_watch',JSON.stringify([...WATCH]));
+
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const monthName=m=>{const[y,mo]=m.split("-");return new Date(y,mo-1).toLocaleDateString('en-US',{month:'long',year:'numeric'});};
+const confColor=c=>c>=85?'var(--signal)':c>=70?'var(--amber)':'var(--red)';
+const hash=s=>{let x=2166136261;for(const c of s){x^=c.charCodeAt(0);x=Math.imul(x,16777619)>>>0;}return x;};
+
+/* deterministic 6-axis scores anchored to confidence */
+const AX=[['team','Team'],['market','Market size'],['diff','Differentiation'],['tech','Technical'],['def','Defensibility'],['time','Timing']];
+function scores(d){const o={};AX.forEach(([k])=>{const n=hash(d.name+k);const j=(n%34)-15;o[k]=Math.max(30,Math.min(99,d.conf+j));});return o;}
+
+/* state */
+let state={view:'feed',q:'',cat:'',stage:'',sort:'conf',minc:0,nl:'',gridmode:false};
+
+/* ── STATS ── */
+function sparkPath(vals){const w=90,h=34,max=Math.max(...vals),min=Math.min(...vals);
+  return vals.map((v,i)=>{const x=i/(vals.length-1)*w;const y=h-3-((v-min)/((max-min)||1))*(h-6);return(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}).join(' ');}
+function renderStats(){
+  const total=DATA.length, avg=Math.round(DATA.reduce((a,d)=>a+d.conf,0)/total);
+  const months=[...new Set(DATA.map(d=>d.month))].sort();
+  const perMonth=months.map(m=>DATA.filter(d=>d.month===m).length);
+  const thisMonth=DATA.filter(d=>d.month===months[months.length-1]).length;
+  const cc={};DATA.forEach(d=>cc[d.cat]=(cc[d.cat]||0)+1);
+  const hot=Object.entries(cc).sort((a,b)=>b[1]-a[1])[0][0];
+  $('#stats').innerHTML=`
+    <div class="stat"><div class="k">Total discovered</div><div class="v">${total}</div>
+      <svg class="spark" viewBox="0 0 90 34"><path d="${sparkPath(perMonth)}" fill="none" stroke="var(--signal-dim)" stroke-width="1.5"/></svg></div>
+    <div class="stat"><div class="k">Avg confidence</div><div class="v">${avg}<small>%</small></div></div>
+    <div class="stat"><div class="k">New this month</div><div class="v">${thisMonth}</div></div>
+    <div class="stat hot"><div class="k">Hottest category</div><div class="v">${hot}</div></div>`;
+  $('#n-total').textContent=total;
+}
+
+/* ── SUGGESTIONS + NL PARSE ── */
+const SUGGS=["high-confidence AI infra","agents founded this month","seed-stage vision AI","companies similar to OpenAI early","dev tools with strong founders","everything in California"];
+function renderSuggs(){$('#suggs').innerHTML=SUGGS.map(s=>`<button class="sugg" data-q="${s}">${s}</button>`).join('');}
+
+function parseNL(text){
+  const t=text.toLowerCase();let cat='',minc=0,sort=state.sort,stage='',note=[];let q=text;
+  const catMap={'infra':'AI Infra','infrastructure':'AI Infra','agent':'Agents','vision':'Vision AI','dev tool':'Dev Tools','developer':'Dev Tools','security':'AI Security','bio':'Bio + AI','robot':'Robotics + AI','consumer':'Consumer AI','vertical':'Vertical AI','legal':'Vertical AI','health':'Vertical AI'};
+  for(const k in catMap){if(t.includes(k)){cat=catMap[k];note.push(catMap[k]);q='';break;}}
+  if(/high.?conf|promising|top|best|strong signal/.test(t)){minc=85;sort='conf';note.push('confidence ≥85');}
+  if(/seed/.test(t)&&!/pre.?seed/.test(t)){stage='Seed';note.push('Seed stage');}
+  if(/pre.?seed/.test(t)){stage='Pre-seed';note.push('Pre-seed');}
+  if(/stealth/.test(t)){stage='Stealth';note.push('Stealth');}
+  if(/this month|last 30|recent|newest|latest/.test(t)){sort='date';note.push('newest first');}
+  if(/similar to openai|like openai|openai.?s? early|frontier lab|foundation model/.test(t)){cat='AI Infra';minc=85;note.push('OpenAI-style: infra + high conf');q='';}
+  // residual free-text: strip recognized tokens
+  if(cat||stage){q='';}
+  return {cat,minc,sort,stage,q:q.trim(),note:note.join(' · ')};
+}
+function applyNL(text){
+  if(!text.trim()){state.nl='';state.q='';render();return;}
+  const p=parseNL(text);
+  state.cat=p.cat;state.minc=p.minc;state.sort=p.sort;state.stage=p.stage;state.q=p.q;
+  state.nl=p.note||('search: '+text);
+  // sync controls
+  $('#cat').value=p.cat;$('#stage').value=p.stage;$('#sort').value=p.sort;$('#minconf').value=p.minc;$('#minval').textContent=p.minc;
+  render();toast('Interpreted › '+state.nl);
+}
+
+/* ── CHIPS ── */
+function renderChips(){
+  const c=$('#chips');let h='';
+  if(state.nl)h+=`<span class="chip nl">⌕ ${state.nl}<button data-clear="nl">×</button></span>`;
+  if(state.cat)h+=`<span class="chip">${state.cat}<button data-clear="cat">×</button></span>`;
+  if(state.stage)h+=`<span class="chip">${state.stage}<button data-clear="stage">×</button></span>`;
+  if(state.minc>0)h+=`<span class="chip">conf ≥ ${state.minc}<button data-clear="minc">×</button></span>`;
+  if(state.q)h+=`<span class="chip">"${state.q}"<button data-clear="q">×</button></span>`;
+  c.innerHTML=h;
+}
+
+/* ── SVG bits ── */
+function ring(c){const r=19,circ=2*Math.PI*r,off=circ*(1-c/100);
+  return`<div class="conf-ring"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--line-2)" stroke-width="3.4"/><circle cx="24" cy="24" r="${r}" fill="none" stroke="${confColor(c)}" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}" transform="rotate(-90 24 24)"/></svg><div class="pct" style="color:${confColor(c)}">${c}</div></div>`;}
+const I_LINK='<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M2 9L9 2M9 2H3.5M9 2V7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const I_PIN='<svg width="9" height="9" viewBox="0 0 9 9" fill="none"><circle cx="4.5" cy="4" r="2.5" stroke="#5b6560" stroke-width="1.1"/><path d="M4.5 6.5V8.5" stroke="#5b6560" stroke-width="1.1"/></svg>';
+const I_CAL='<svg width="9" height="9" viewBox="0 0 10 10" fill="none"><rect x="1" y="1.8" width="8" height="7" rx="1" stroke="#5b6560" stroke-width="1"/><path d="M1 4h8M3 1v1.8M7 1v1.8" stroke="#5b6560" stroke-width="1"/></svg>';
+
+/* ── FEED ── */
+function applyFilters(arr){
+  let rows=arr.filter(d=>{
+    if(state.cat&&d.cat!==state.cat)return false;
+    if(state.stage&&d.stage!==state.stage)return false;
+    if(d.conf<state.minc)return false;
+    if(state.q&&!(d.name+d.signal+d.juris+d.cat+d.mkt).toLowerCase().includes(state.q.toLowerCase()))return false;
+    return true;});
+  rows.sort((a,b)=>state.sort==='conf'?b.conf-a.conf:state.sort==='conf-asc'?a.conf-b.conf:state.sort==='name'?a.name.localeCompare(b.name):b.date.localeCompare(a.date));
+  return rows;
+}
+function rowHTML(d){
+  const star=WATCH.has(d.name)?'on':'';
+  return`<article class="row" data-name="${d.name}">
+    ${ring(d.conf)}
+    <div class="body">
+      <div class="top"><span class="name">${d.name}</span><span class="cat">${d.cat}</span><span class="stage-pill">${d.stage}</span></div>
+      <p class="signal-txt">${d.signal}</p>
+      <div class="subline"><span>${I_PIN}${d.juris}</span><span>${I_CAL}Filed ${new Date(d.date).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><span>◆ ${d.mkt}</span></div>
+    </div>
+    <div class="act">
+      <button class="star ${star}" data-star="${d.name}" title="Watchlist">★</button>
+      <a class="visit" href="${d.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Visit ${I_LINK}</a>
+    </div>
+  </article>`;
+}
+function render(){
+  renderChips();
+  if(state.view==='trends'){$('#feed').innerHTML='';renderTrends();return;}
+  const base=state.view==='watchlist'?DATA.filter(d=>WATCH.has(d.name)):DATA;
+  let rows=applyFilters(base);
+  $('#shown').textContent=rows.length;
+  const feed=$('#feed');feed.className=state.gridmode?'grid':'';
+  if(!rows.length){
+    feed.innerHTML=state.view==='watchlist'
+      ?`<div class="empty"><b>No watched companies yet.</b><br>Tap ★ on any company to track it here.</div>`
+      :`<div class="empty"><b>No companies match.</b><br>Try loosening filters or asking a broader question.</div>`;
+    return;}
+  const months=[...new Set(rows.map(r=>r.month))].sort().reverse();
+  feed.innerHTML=months.map(m=>{const g=rows.filter(r=>r.month===m);
+    return`<section class="month"><div class="month-hd"><h2>${monthName(m)}</h2><span class="count">${g.length} formed</span><div class="rule"></div></div><div class="rows">${g.map(rowHTML).join('')}</div></section>`;}).join('');
+  $$('.row').forEach((el,i)=>setTimeout(()=>el.classList.add('in'),Math.min(i,16)*30));
+}
+
+/* ── DRAWER ── */
+function openDrawer(name){
+  const d=DATA.find(x=>x.name===name);if(!d)return;
+  const sc=scores(d);
+  // radar polygon
+  const cx=100,cy=100,R=72,n=AX.length;
+  const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r];};
+  let grid='';[0.33,0.66,1].forEach(f=>{grid+=`<polygon points="${AX.map((_,i)=>pt(i,R*f).map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#23282c"/>`;});
+  let axesL='';AX.forEach((a,i)=>{const[x,y]=pt(i,R);axesL+=`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#1d2226"/>`;});
+  const poly=AX.map(([k],i)=>pt(i,R*sc[k]/100).map(v=>v.toFixed(1)).join(',')).join(' ');
+  let labels='';AX.forEach((a,i)=>{const[x,y]=pt(i,R+16);labels+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="#5b6560" font-family="JetBrains Mono" font-size="8" text-anchor="middle" dominant-baseline="middle">${a[1]}</text>`;});
+  const radar=`<svg class="radar-chart" width="200" height="200" viewBox="-6 -6 212 212">${grid}${axesL}<polygon points="${poly}" fill="rgba(200,255,61,.14)" stroke="var(--signal)" stroke-width="1.6"/>${AX.map(([k],i)=>{const[x,y]=pt(i,R*sc[k]/100);return`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.4" fill="var(--signal)"/>`;}).join('')}${labels}</svg>`;
+  const scoreList=AX.map(([k,l])=>`<div class="si"><span>${l}</span><span class="bar"><i style="width:${sc[k]}%"></i></span><span class="n">${sc[k]}</span></div>`).join('');
+  const founders=d.fdr.map(f=>{const[nm,role]=f.split(' — ');return`<div class="founder"><div class="favatar">${nm[0]}</div><div class="fmeta"><div class="fn">${nm}</div><div class="fp">${role||'Founder'}</div></div></div>`;}).join('');
+  const comps=d.comp.map(c=>`<span>${c}</span>`).join('')+`<span class="self">${d.name} ↗</span>`;
+  const watched=WATCH.has(d.name);
+  const overall=Math.round(AX.reduce((a,[k])=>a+sc[k],0)/AX.length);
+
+  $('#drawer').innerHTML=`
+    <div class="drawer-hd">
+      <button class="drawer-close" id="dclose">✕</button>
+      <div class="dtags"><span class="cat">${d.cat}</span><span class="stage-pill" style="color:var(--cyan)">${d.stage}</span></div>
+      <div class="dname">${d.name}</div>
+      <p class="muted" style="font-size:14px;color:var(--fg-dim)">${d.mkt} · ${d.juris}</p>
+      <div class="dscore"><span class="big" style="color:${confColor(d.conf)}">${d.conf}</span><span class="lbl">classifier<br>confidence</span>
+        <span class="big" style="margin-left:24px">${overall}</span><span class="lbl">composite<br>opportunity</span></div>
+    </div>
+    <div class="dsec"><h3>Scout signal</h3><div class="scout-note">${d.signal}</div></div>
+    <div class="dsec"><h3>Opportunity scoring</h3><div class="radar-wrap">${radar}<div class="score-list">${scoreList}</div></div></div>
+    <div class="dsec"><h3>Investment thesis</h3><p>${thesis(d,sc)}</p></div>
+    <div class="dsec"><h3>Founding team</h3>${founders}</div>
+    <div class="dsec"><h3>Estimated stage & category</h3><div class="kv">
+      <div class="item"><div class="k">Stage estimate</div><div class="v">${d.stage}</div></div>
+      <div class="item"><div class="k">Market category</div><div class="v">${d.mkt}</div></div>
+      <div class="item"><div class="k">Jurisdiction</div><div class="v">${d.juris}</div></div>
+      <div class="item"><div class="k">Filed</div><div class="v">${new Date(d.date).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</div></div>
+    </div></div>
+    <div class="dsec"><h3>Competitive landscape</h3><div class="comp-chips">${comps}</div></div>
+    <div class="drawer-actions">
+      <button class="da-btn" id="dwatch">${watched?'★ Watching':'☆ Add to watchlist'}</button>
+      <a class="da-btn primary" href="${d.url}" target="_blank" rel="noopener">Open website ↗</a>
+    </div>`;
+  $('#drawer').classList.add('open');$('#scrim').classList.add('open');$('#drawer').setAttribute('aria-hidden','false');
+  $('#dclose').onclick=closeDrawer;
+  $('#dwatch').onclick=()=>{toggleWatch(d.name);openDrawer(d.name);};
+}
+function thesis(d,sc){
+  const strong=AX.filter(([k])=>sc[k]>=85).map(a=>a[1].toLowerCase());
+  const weak=AX.filter(([k])=>sc[k]<60).map(a=>a[1].toLowerCase());
+  const conviction=d.conf>=88?'high-conviction':d.conf>=75?'worth a closer look':'speculative, monitor only';
+  let t=`A ${conviction} ${d.stage.toLowerCase()} opportunity in ${d.mkt.toLowerCase()}. `;
+  t+=strong.length?`The composite model rates it strongest on ${strong.slice(0,2).join(' and ')}. `:`Scores are evenly distributed with no standout axis. `;
+  t+=weak.length?`Primary risk sits in ${weak[0]} — diligence should pressure-test that before any term sheet. `:`No axis scores in the danger zone, which is rare this early. `;
+  t+=`Recommended action: ${d.conf>=85?'open a relationship now, ahead of the next round.':d.conf>=70?'track for one more signal cycle, then re-evaluate.':'leave on the radar; revisit if traction emerges.'}`;
+  return t;
+}
+function closeDrawer(){$('#drawer').classList.remove('open');$('#scrim').classList.remove('open');$('#drawer').setAttribute('aria-hidden','true');}
+
+/* ── WATCHLIST ── */
+function toggleWatch(name){WATCH.has(name)?WATCH.delete(name):WATCH.add(name);saveWatch();
+  $('#wl-badge').textContent=WATCH.size;
+  $$('[data-star]').forEach(b=>{if(b.dataset.star===name)b.classList.toggle('on',WATCH.has(name));});
+  toast(WATCH.has(name)?'★ Added to watchlist':'Removed from watchlist');
+  if(state.view==='watchlist')render();}
+
+/* ── TRENDS ── */
+function renderTrends(){
+  const months=[...new Set(DATA.map(d=>d.month))].sort();
+  const cats=[...new Set(DATA.map(d=>d.cat))];
+  // momentum: latest vs previous month
+  const last=months[months.length-1],prev=months[months.length-2];
+  const mom=cats.map(c=>{const a=DATA.filter(d=>d.cat===c&&d.month===last).length,b=DATA.filter(d=>d.cat===c&&d.month===prev).length;
+    return{c,a,b,delta:a-b};}).filter(x=>x.a||x.b).sort((x,y)=>y.delta-x.delta);
+  // category totals
+  const cc={};DATA.forEach(d=>cc[d.cat]=(cc[d.cat]||0)+1);
+  const catTot=Object.entries(cc).sort((a,b)=>b[1]-a[1]);const maxCat=catTot[0][1];
+  const palette=['var(--signal)','var(--cyan)','var(--amber)','var(--violet)','var(--signal-dim)'];
+  // geo
+  const gc={};DATA.forEach(d=>{const s=d.juris.split(',')[0];gc[s]=(gc[s]||0)+1;});
+  const geo=Object.entries(gc).sort((a,b)=>b[1]-a[1]);
+  // confidence histogram
+  const buckets=[[50,59],[60,69],[70,79],[80,89],[90,100]];
+  const hist=buckets.map(([lo,hi])=>DATA.filter(d=>d.conf>=lo&&d.conf<=hi).length);const maxH=Math.max(...hist);
+  // per-month volume
+  const vol=months.map(m=>({m,n:DATA.filter(d=>d.month===m).length}));const maxV=Math.max(...vol.map(v=>v.n));
+
+  $('#trends').innerHTML=`
+   <div class="tgrid">
+    <div class="card full"><h3>Sector momentum · ${monthName(last)} vs ${monthName(prev)}</h3>
+      ${mom.map(m=>{const dir=m.delta>0?'up':m.delta<0?'down':'flat';const ar=m.delta>0?'▲ accelerating':m.delta<0?'▼ cooling':'– steady';
+        return`<div class="mom-item"><span>${m.c}</span><span class="arrow ${dir}">${ar}</span><span class="cnt">${m.b} → ${m.a}</span></div>`;}).join('')}</div>
+
+    <div class="card"><h3>Discoveries by category</h3><div class="catbar">
+      ${catTot.map(([c,n],i)=>`<div class="cb"><span>${c}</span><span class="track"><i style="width:${n/maxCat*100}%;background:${palette[i%palette.length]}"></i></span><span class="num">${n}</span></div>`).join('')}
+    </div></div>
+
+    <div class="card"><h3>Geographic distribution</h3><div class="geo">
+      ${geo.map(([s,n])=>`<div class="g"><span>${s}</span><b>${n}</b></div>`).join('')}
+    </div></div>
+
+    <div class="card"><h3>Confidence distribution</h3><div class="hist">
+      ${hist.map((h,i)=>`<div class="col"><span class="vn">${h}</span><div class="b" style="height:${(h/maxH*100)||3}%"></div><span class="lab">${buckets[i][0]}–${buckets[i][1]}</span></div>`).join('')}
+    </div></div>
+
+    <div class="card"><h3>Discovery volume over time</h3><div class="hist">
+      ${vol.map(v=>`<div class="col"><span class="vn">${v.n}</span><div class="b" style="height:${v.n/maxV*100}%;background:linear-gradient(var(--cyan),#2f6b62)"></div><span class="lab">${monthName(v.m).split(' ')[0].slice(0,3)}</span></div>`).join('')}
+    </div></div>
+   </div>`;
+}
+
+/* ── VIEW SWITCH ── */
+function setView(v){
+  state.view=v;
+  $$('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===v));
+  const isTrends=v==='trends';
+  $('#askbar').style.display=isTrends?'none':'';
+  $('#controls').style.display=isTrends?'none':'';
+  $('#meta').style.display=isTrends?'none':'';
+  $('#chips').style.display=isTrends?'none':'';
+  $('#trends').classList.toggle('show',isTrends);
+  render();
+}
+
+/* ── WIRING ── */
+function bind(){
+  $('#nl').addEventListener('keydown',e=>{if(e.key==='Enter')applyNL(e.target.value);});
+  $('#suggs').addEventListener('click',e=>{const b=e.target.closest('.sugg');if(b){$('#nl').value=b.dataset.q;applyNL(b.dataset.q);}});
+  $('#cat').addEventListener('change',e=>{state.cat=e.target.value;render();});
+  $('#stage').addEventListener('change',e=>{state.stage=e.target.value;render();});
+  $('#sort').addEventListener('change',e=>{state.sort=e.target.value;render();});
+  $('#minconf').addEventListener('input',e=>{state.minc=+e.target.value;$('#minval').textContent=e.target.value;render();});
+  $('#v-list').addEventListener('click',()=>{state.gridmode=false;$('#v-list').classList.add('on');$('#v-grid').classList.remove('on');render();});
+  $('#v-grid').addEventListener('click',()=>{state.gridmode=true;$('#v-grid').classList.add('on');$('#v-list').classList.remove('on');render();});
+  $$('.tab').forEach(t=>t.addEventListener('click',()=>setView(t.dataset.view)));
+  $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-clear]');if(!b)return;const k=b.dataset.clear;
+    if(k==='nl'){state.nl='';state.cat='';state.stage='';state.minc=0;state.q='';$('#nl').value='';$('#cat').value='';$('#stage').value='';$('#minconf').value=0;$('#minval').textContent=0;}
+    else if(k==='minc'){state.minc=0;$('#minconf').value=0;$('#minval').textContent=0;}
+    else{state[k]='';if(k==='cat')$('#cat').value='';if(k==='stage')$('#stage').value='';}
+    render();});
+  $('#feed').addEventListener('click',e=>{
+    const star=e.target.closest('[data-star]');if(star){e.stopPropagation();toggleWatch(star.dataset.star);return;}
+    const row=e.target.closest('.row');if(row)openDrawer(row.dataset.name);});
+  $('#scrim').addEventListener('click',closeDrawer);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape')closeDrawer();
+    if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#nl').focus();}});
+}
+
+/* ── toast ── */
+let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
+
+/* ── live scan ticker ── */
+const REGS=['Delaware SOS','California SOS','OpenCorporates','SEC EDGAR Form D','NY DOS','UK Companies House'];
+let ri=0;setInterval(()=>{$('#tb-scan').textContent='SCANNING '+REGS[ri++%REGS.length].toUpperCase();},2600);
+
+/* ── init ── */
+renderStats();
+$('#cat').innerHTML='<option value="">All categories</option>'+[...new Set(DATA.map(d=>d.cat))].sort().map(c=>`<option>${c}</option>`).join('');
+$('#wl-badge').textContent=WATCH.size;
+renderSuggs();bind();render();
+$('#tb-sync').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+</script>
+</body>
+</html>
